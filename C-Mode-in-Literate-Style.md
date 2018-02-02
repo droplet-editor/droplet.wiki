@@ -177,7 +177,7 @@ Several skip cases.
   'parameterTypeList': 'skip',
 ```
 
-**Parameter lists** need special behavior. A parameter list is the list of parameters in a method **definition**. You need to be able to modify this to have variable length. Thus, it needs add/subtract mutation buttons. If the parameter list only contains "void", then we add only an "add" button. Otherwise, we add both an add and subtract button to allow you to change the number of parameters. (No parameter list, and therefore no buttons, appears if you define a method like `int mymethod()`, but this is against CS50 style anyway).
+**Parameter lists** need special behavior. A parameter list is the list of parameters in a method *definition*. You need to be able to modify this to have variable length. Thus, it needs add/subtract mutation buttons. If the parameter list only contains "void", then we add only an "add" button. Otherwise, we add both an add and subtract button to allow you to change the number of parameters. (No parameter list, and therefore no buttons, appears if you define a method like `int mymethod()`, but this is against CS50 style anyway).
 
 ```coffeescript
   'parameterList': (node) ->
@@ -237,7 +237,7 @@ An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 
       return 'block'
 ```
 
-A *selectionStatement* is an `if () { }` statement or a `switch` statement. They both have the same node type. Also, we want a special behavior where several nested `if`/`else`/`if`/`else` blocks get combined into one comb-shaped block. Thus we need a relatively long callback here.
+A **selectionStatement** is an `if () { }` statement or a `switch` statement. They both have the same node type. Also, we want a special behavior where several nested `if`/`else`/`if`/`else` blocks get combined into one comb-shaped block. Thus we need a relatively long callback here.
 
 We check to see if we are an `if` statement by looking at the first token in our span. Then we check to see if our parent is an `if` statement and we are in the `else` of it, in which case we don't make a new block for us (to get the "comb-shaped block" behavior). If we are an `if` statement, we also add mutation buttons that allow the student to add or remove `else if` blocks. Note that we don't have to worry about the indents here because that will be covered by the `compoundStatement` node that is the child of the `selectionStatement` node.
 
