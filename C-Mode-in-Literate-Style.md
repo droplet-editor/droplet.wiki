@@ -20,6 +20,14 @@ Contents
    - [Function Calls](#function-calls)
    - [Declaration Specifiers](#specifiers)
    - [Sockets](#sockets)
+ - [Color Rules](#color-rules)
+ - [Shape Rules](#shape-rules)
+ - [Dropdown Rules](#dropdowns)
+ - [Parenthesis-Wrapping Rules](#paren-rules)
+ - [Socket Locking Rules](#socket-locking)
+ - [Exceptions to Color and Shape Rules](#exceptions)
+ - [Identifying Comments and Preprocessor Directives](#identifying)
+ - [Mutation Button Actions](#actions)
 
 <a name="intro"/>
 
