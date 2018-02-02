@@ -90,8 +90,7 @@ Now, we define the Rules object. This is the primary piece of configuration for 
 The Rules object, broadly, maps *node names*, like `expression` to *types*, like `block`, `socket`, or `indent`. Treewalk will walk down the tree and, upon reaching each node, look up its corresponding type in the Rules object and output Droplet markup accordingly.
 
 By default, it is assumed that most nodes are type `block`; Droplet should put a block around the text they span. The other possible types are:
- - `socket`; put a text input socket
- - `locked`; put a "locked socket" around it, which is not editable but has a button you can click to edit it
+ - `socket`; put a text input socket. Later, in a different callback, we can optionally "lock" some sockets making them non-editable unless you click a button.
  - `skip`; output no markup for this node; act as if its parent has its children directly
  - `indent`; put a C-shaped "indent" around this node, which can contain multiple children in vertical succession
  - `parens`; a special kind of block. This will absorb the text of this node into the block defined by its closest child. This way, text like `((((a + b))))` are a single block, rather than four nested ones, and it will have the color and droppability properties of an addition block rather than a "parenthesis" block.
@@ -213,6 +212,8 @@ Some more skips.
       return 'block'
 ```
 
+An *initializer* is either an expression or an array initialization (like `{1, 2, 3}`). When it is an array initialization, we need to add mutation buttons to it (we check this by checking wither it starts with `{`). Otherwise, we treat it normally.
+
 ```coffeescript
   'initializer': (node) ->
     if node.children[0].data?.text is '{'
@@ -222,7 +223,11 @@ Some more skips.
         return {type: 'block', buttons: ADD_BUTTON}
     else
       return 'block'
+```
 
+An *expression* can sometimes be a comma-delimited list, like `int a = (1, 2, 3);`, which I believe assigns `a` to `3` after evaluating `1` and `2`. When it is a comma-delimited list, we allow you to add more expression to it; otherwise, we treat it normally.
+
+```coffeescript
   'expression': (node) ->
     if node.parent?.type is 'expression'
       'skip'
@@ -230,7 +235,15 @@ Some more skips.
       {type: 'block', buttons: ADD_BUTTON}
     else
       return 'block'
+```
 
+A *selectionStatement* is an `if () { }` statement or a `switch` statement. They both have the same node type. Also, we want a special behavior where several nested `if`/`else`/`if`/`else` blocks get combined into one comb-shaped block. Thus we need a relatively long callback here.
+
+We check to see if we are an `if` statement by looking at the first token in our span. Then we check to see if our parent is an `if` statement and we are in the `else` of it, in which case we don't make a new block for us (to get the "comb-shaped block" behavior). If we are an `if` statement, we also add mutation buttons that allow the student to add or remove `else if` blocks. Note that we don't have to worry about the indents here because that will be covered by the `compoundStatement` node that is the child of the `selectionStatement` node.
+
+If we are a switch statement, then we can just make a block with some mutation buttons, since we will get the comb-shaped block behavior automatically.
+
+```coffeescript
   # Special: nested selection statement. Skip iff we are an if statement
   # in the else clause of another if statement.
   'selectionStatement': (node) ->
@@ -267,19 +280,38 @@ Some more skips.
       }
     else
       return 'block'
+```
 
+*Function calls* need to be handled specially to be aware of the different function prototypes. The second argument to this callback will be the `modeOptions` object that the embedder passes in, which will contain a list of known functions and their prototypes. We check against this list and format the block accordingly.
+
+Unfortunately, function calls and increment/decrement all have the same node name, `postfixExpression`. Thus, we need to figure out whether we are a function call; we do this by determining whether the first token after our first child is an open-paren and our last child is a close-paren.
+
+```coffeescript
   # Special: functions
   'postfixExpression': (node, opts) ->
     if (
         node.children.length is 3 and node.children[1].data?.text is '(' and node.children[2].data?.text is ')' or
         node.children.length is 4 and node.children[1].data?.text is '(' and node.children[3].data?.text is ')'
        ) and
+```
+
+We then check against our options object to see whether this block is going to require mutation buttons. The number of arguments is variable if: the function is not a plain name (e.g. doing something like `(*comparator)(a, b)`), the function's name is not known (not in `opts.functions`), or the function was specified as having variable arguments in our options object (i.e. it has a `minArgs` property).
+
+This is very messy because the name of the function is stored in `node.children[0].children[0].children[0].data.text` due to several layers of nested nodes.
+
+```coffeescript
        (
          (not node.children[0].children[0]?.children?[0]?) or
          node.children[0].children[0].children[0].type isnt 'Identifier' or not opts.functions? or
          node.children[0].children[0].children[0].data.text not of opts.functions or
          opts.functions[node.children[0].children[0].children[0].data.text].minArgs?
        )
+```
+
+If we've determined that we want to put add/remove mutation buttons on this function call, then we determine whether we can put a remove button on. Obviously, if there are no current arguments, then we do *not* put a remove button on. Otherwise, we look up the `minArgs` option for this function and see if we have more arguments than it; 
+we put a remove button on if and only if we do. Otherwise, if there is no `minArgs` option and we have >0 arguments, then we *do* put a remove button on.
+
+```coffeescript
       if node.children.length is 3
         return {type: 'block', buttons: ADD_BUTTON}
       else if opts.functions? and node.children[0].children[0].children[0].data?.text of opts.functions
@@ -295,9 +327,20 @@ Some more skips.
           return {type: 'block', buttons: ADD_BUTTON}
       else
         return {type: 'block', buttons: BOTH_BUTTON}
+```
+
+Otherwise, we do not want to put mutation buttons on this block, so we can just treat it like any other expression.
+
+```coffeescript
     else
       return 'block'
+```
 
+The following *specialMethodCall* node is a hack we had to put into the `C.g4` grammar to handle a weird parse case. The parse case is things of type `a (b);`. This can be legally parsed as a **declaration**, with `a` being the type and `b` being the variable name. However, the parentheses are unnecessary, so usually this actually means a method call. As such, we introduce a new kind of parse node `specialMethodCall` which has higher priority than a declaration and captures this case.
+
+We do similar reasoning as above here to determine whether to put mutation buttons on.
+
+```coffeescript
   'specialMethodCall': (node, opts) ->
     if (
         not opts.functions? or
@@ -311,11 +354,24 @@ Some more skips.
         return {type: 'block', buttons: ADD_BUTTON}
     else
       return 'block'
+```
 
+(There is some dead code here that should be removed.)
+
+```coffeescript
   # Special: declarationSpecifiers (type names) should be surrounded by single sockets
   #'declarationSpecifiers': (node) -> 'skip' #if node.parent.type is 'declaration' then 'skip' else 'block'  #socket'
   #'declarationSpecifiers2': (node) -> 'skip' #if node.parent.type is 'declaration' then 'skip' else 'block'  #socket'
+```
 
+*declarationSpecifiers* are things like `static` and `const`, and also things like `typedef`, and also types. Each of these should be handled differently. `declarationSpecifier` nodes that represent a `typedef` should be ignored; these are cases like `typedef int customName`, where the node would represent the span `typedef int`, and it doesn't make sense to put a block around that. 
+
+In "simple" cases, like `long long` or even `static long long`, we would like to turn the entire `declarationSpecifiers` span into a single socket, since `static long long` is kind of like a single type. Thus, if every child is either not a typename or is at typename that is a single token, then we turn into a single socket.
+
+Otherwise, we are some complex type, like `(*int)(int, char)`. In this case, we should display the syntax tree of this complex type using blocks, so we turn into a block.
+
+`specifierQualifierList` and `declarationSpecifiers2` are very similar nodes.
+```coffeescript
   'declarationSpecifiers': (node) ->
     if node.children[0].children[0].type is 'storageClassSpecifier' and
         node.children[0].children[0].children[0].type is 'Typedef'
@@ -337,7 +393,11 @@ Some more skips.
       'socket'
     else
       'block'
+```
 
+Finally, things that should always be in sockets: native type names, identifiers, literals.
+
+```coffeescript
   # Sockets
   'Int': 'socket'
   'Void': 'socket'
@@ -458,11 +518,19 @@ DROPDOWNS = {
   'declarationSpecifiers': NATIVE_TYPES
   'declarationSpecifiers2': NATIVE_TYPES
 }
+```
+Creating the config object.
 
+```coffeescript
 config = {
   RULES, COLOR_RULES, SHAPE_RULES, COLOR_DEFAULTS, DROPDOWNS
 }
+```
 
+Parenthesis-Wrapping Rules
+==========================
+
+```coffescript
 ADD_PARENS = (leading, trailing, node, context) ->
   leading '(' + leading()
   trailing trailing() + ')'
@@ -495,7 +563,12 @@ config.PAREN_RULES = {
   }
   ###
 }
+```
 
+Socket Locking Rules
+====================
+
+```coffeescript
 # Test to see if a node is a method call
 getMethodName = (node) ->
   if node.type is 'postfixExpression' and
@@ -566,7 +639,12 @@ generateDropdown = (knownFunctions) ->
     result.push func
   result.sort()
   return result
+```
 
+Color and Shape Rule Exceptions
+===============================
+
+```coffeescript
 # Color and shape callbacks look up the method name
 # in the known functions list if available.
 config.COLOR_CALLBACK = (opts, node) ->
@@ -594,7 +672,12 @@ config.SHAPE_CALLBACK = (opts, node) ->
       return helper.VALUE_ONLY
   else
     return null
+```
 
+Identifying Comments and Preprocessor Directives
+================================================
+
+```coffeescript
 config.isComment = (text) ->
   text.match(/^(\s*\/\/.*)|(#.*)$/)?
 
@@ -665,7 +748,12 @@ config.parseComment = (text) ->
     color = 'purple'
 
     return {sockets, color}
+```
 
+Configuration for Dealing with String Literals
+===============================================
+
+```coffeescript
 config.getDefaultSelectionRange = (string) ->
   start = 0; end = string.length
   if string.length > 1 and string[0] is string[string.length - 1] and string[0] is '"'
@@ -722,7 +810,12 @@ removeLastSocketAnd = (str, block, prefixClip = null, suffixClip = null) ->
     prefix = prefix.replace prefixClip, ''
 
   return prefix + suffix
+```
 
+Mutation Button Actions
+=======================
+
+```coffeescript
 config.handleButton = (str, type, block) ->
   blockType = block.nodeContext?.type ? block.parseContext
 
@@ -909,6 +1002,11 @@ config.lockedSocketCallback = (opts, socketText, parentText, parseContext) ->
       return opts.functions[socketText].prototype.replace /;$/, ''
   else
     return parentText
+```
 
+Conclusion
+==========
+
+```
 module.exports = parser.wrapParser antlrHelper.createANTLRParser 'C', config
 ```
