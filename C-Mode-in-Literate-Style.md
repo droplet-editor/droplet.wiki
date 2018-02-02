@@ -114,6 +114,8 @@ RULES = {
   # Indents
 ```
 
+### Block Statements
+
 First, two indent cases: `compoundStatement` (that's most blocks, containing multiple semicolon'd statements), and `structDeclarationsBlock` (that's the inside of a `struct` definition, which can contain only declarations and not any other kind of statement).
 
 ```coffeescript
@@ -126,6 +128,8 @@ First, two indent cases: `compoundStatement` (that's most blocks, containing mul
     'indentContext': 'structDeclaration'
   },
 ```
+
+### Insides of Switch Statements
 
 Then, some special code to deal with switch statements. `switchBlockItemList` is the inside of a `case`. The `if` statement here in the callback is actually unnecessary; this can be changed to be a constant mapping.
 
@@ -141,6 +145,8 @@ Then, some special code to deal with switch statements. `switchBlockItemList` is
   'switchLabel': 'skip'
 ```
 
+### Paren-like Cases
+
 Several different paren cases.
 
 ```coffeescript
@@ -149,6 +155,8 @@ Several different paren cases.
   'primaryExpression': 'parens',
   'structDeclaration': 'parens',
 ```
+
+### Redundant Nodes
 
 Several skip cases.
 
@@ -177,6 +185,8 @@ Several skip cases.
   'parameterTypeList': 'skip',
 ```
 
+### Parameter Lists
+
 **Parameter lists** need special behavior. A parameter list is the list of parameters in a method *definition*. You need to be able to modify this to have variable length. Thus, it needs add/subtract mutation buttons. If the parameter list only contains "void", then we add only an "add" button. Otherwise, we add both an add and subtract button to allow you to change the number of parameters. (No parameter list, and therefore no buttons, appears if you define a method like `int mymethod()`, but this is against CS50 style anyway).
 
 ```coffeescript
@@ -189,6 +199,8 @@ Several skip cases.
       {type: 'buttonContainer', buttons: BOTH_BUTTON}
 ```
 
+### Redundant Nodes in Function Declarations
+
 Some more skips.
 
 ```coffeescript
@@ -197,6 +209,8 @@ Some more skips.
   'initDeclarator': 'skip',
   'initDeclaratorList': 'skip'
 ```
+
+### Declarations
 
 **Declarations** also need to have buttons on them, since they can support multiple variables, e.g. `int a = 1, b = 2`, and you should be able to change the number of variables being declared. TODO: this applies to typedefs too and shouldn't.
 
@@ -211,6 +225,7 @@ Some more skips.
     else
       return 'block'
 ```
+### Initializers
 
 An **initializer** is either an expression or an array initialization (like `{1, 2, 3}`). When it is an array initialization, we need to add mutation buttons to it (we check this by checking wither it starts with `{`). Otherwise, we treat it normally.
 
@@ -225,6 +240,8 @@ An **initializer** is either an expression or an array initialization (like `{1,
       return 'block'
 ```
 
+### Expressions
+
 An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 3);`, which I believe assigns `a` to `3` after evaluating `1` and `2`. When it is a comma-delimited list, we allow you to add more expression to it; otherwise, we treat it normally.
 
 ```coffeescript
@@ -236,6 +253,8 @@ An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 
     else
       return 'block'
 ```
+
+### Conditionals and Switches
 
 A **selectionStatement** is an `if () { }` statement or a `switch` statement. They both have the same node type. Also, we want a special behavior where several nested `if`/`else`/`if`/`else` blocks get combined into one comb-shaped block. Thus we need a relatively long callback here.
 
@@ -281,6 +300,8 @@ If we are a switch statement, then we can just make a block with some mutation b
     else
       return 'block'
 ```
+
+### Function Calls
 
 **Function calls** need to be handled specially to be aware of the different function prototypes. The second argument to this callback will be the `modeOptions` object that the embedder passes in, which will contain a list of known functions and their prototypes. We check against this list and format the block accordingly.
 
@@ -364,6 +385,8 @@ We do similar reasoning as above here to determine whether to put mutation butto
   #'declarationSpecifiers2': (node) -> 'skip' #if node.parent.type is 'declaration' then 'skip' else 'block'  #socket'
 ```
 
+### Declaration Specifiers
+
 **declarationSpecifiers** are things like `static` and `const`, and also things like `typedef`, and also types. Each of these should be handled differently. `declarationSpecifier` nodes that represent a `typedef` should be ignored; these are cases like `typedef int customName`, where the node would represent the span `typedef int`, and it doesn't make sense to put a block around that. 
 
 In "simple" cases, like `long long` or even `static long long`, we would like to turn the entire `declarationSpecifiers` span into a single socket, since `static long long` is kind of like a single type. Thus, if every child is either not a typename or is at typename that is a single token, then we turn into a single socket.
@@ -394,6 +417,8 @@ Otherwise, we are some complex type, like `(*int)(int, char)`. In this case, we 
     else
       'block'
 ```
+
+### Sockets
 
 Finally, things that should always be in sockets: native type names, identifiers, literals.
 
