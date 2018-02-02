@@ -1,7 +1,29 @@
+This document is an explanation of how to write a Droplet parser, by means of writing `languages/c.coffee` in literate style.
+
+Contents
+========
+ - [Introduction](#intro)
+   - [Imports](#imports)
+   - [Buttons](#buttons)
+ - [Introduction to the Rules Object](#intro-rules)
+   - [The indentContext option](#indentcontext)
+   - [The buttons option](#buttons-option)
+ - [Our Rules Object](#our-rules)
+   - [Block Statements](#block)
+   - [Insides of Switch Statements](#inside-switch)
+   - [Paren-like Cases](#paren-like)
+   - [Redundant Nodes](#redundant-1)
+   - [Parameter Lists](#param-lists)
+   - [Redundant Nodes in Function Declarations](#redundant-2)
+   - [Expressions](#expressions)
+   - [Conditionals and Switches](#conditionals)
+   - [Function Calls](#function-calls)
+   - [Declaration Specifiers](#specifiers)
+   - [Sockets](#sockets)
+
+<a name="intro"/>
 Introduction
 ============
-
-This document is an explanation of how to write a Droplet parser, by means of writing `languages/c.coffee` in literate style.
 
 The flow of data in the Droplet parsing pipeline for C mode goes like so:
 
@@ -11,6 +33,7 @@ The flow of data in the Droplet parsing pipeline for C mode goes like so:
 
 To assemble this pipeline, `c.coffee` does the following: it imports `parser.coffee`, which provides a function `wrapParser`. It also imports `antlr.coffee`, which provides a function `createANTLRParser`. It then invokes: `wrapParser(createANTLRParser('C', config))`, which creates an end-to-end parser factory from its configuration object.
 
+<a name="imports"/>
 Imports
 -------
 
@@ -30,6 +53,7 @@ For convenience, we unpack the string manipulation functions from `helper.coffee
 {fixQuotedString, looseCUnescape, quoteAndCEscape} = helper
 ```
 
+<a name="buttons"/>
 Buttons
 -------
 
@@ -82,6 +106,7 @@ BOTH_BUTTON_VERT = [
 ]
 ```
 
+<a name="intro-rules"/>
 Introduction to The Rules Object
 ================================
 
@@ -97,6 +122,7 @@ By default, it is assumed that most nodes are type `block`; Droplet should put a
 
 The Rules object can map a node type to a callback, instead, if that node type wants to have different types in different situations. The callback will receive a pointer to the node and can walk up and down the tree as necessary to return the correct type.
 
+<a name="indentcontext"/>
 ### The indentContext option 
 
 Additionally, nodes of type `indent` have an optional `indentContext` option, which is used to specify what kinds of blocks can be dropped into the indent.
@@ -105,10 +131,12 @@ ANTLR automatically determines droppability by direct examination of the ANTLR g
 
 This automatic inference fails, however, for indents, which are supposed to be able to take multiple children at once. As such, you can specify what kind of node should be droppable in them. This should be the most general possible node type, so that the automatic inference can work properly.
 
+<a name="buttons"/>
 ### The buttons option
 
 Nodes of type `block` can also optionally take a `buttons` option, which returns an array of configuration objects as discussed above in the buttons section.
 
+<a name="our-rules"/>
 Our Rules Object
 ================
 
@@ -117,6 +145,7 @@ RULES = {
   # Indents
 ```
 
+<a name="block"/>
 ### Block Statements
 
 First, two indent cases: `compoundStatement` (that's most blocks, containing multiple semicolon'd statements), and `structDeclarationsBlock` (that's the inside of a `struct` definition, which can contain only declarations and not any other kind of statement).
@@ -132,6 +161,7 @@ First, two indent cases: `compoundStatement` (that's most blocks, containing mul
   },
 ```
 
+<a name="inside-switch"/>
 ### Insides of Switch Statements
 
 Then, some special code to deal with switch statements. `switchBlockItemList` is the inside of a `case`. The `if` statement here in the callback is actually unnecessary; this can be changed to be a constant mapping.
@@ -148,6 +178,7 @@ Then, some special code to deal with switch statements. `switchBlockItemList` is
   'switchLabel': 'skip'
 ```
 
+<a name="paren-like"/>
 ### Paren-like Cases
 
 Several different paren cases.
@@ -159,6 +190,7 @@ Several different paren cases.
   'structDeclaration': 'parens',
 ```
 
+<a name="redundant-1"/>
 ### Redundant Nodes
 
 Several skip cases.
@@ -187,7 +219,7 @@ Several skip cases.
   'rootDeclarator': 'skip',
   'parameterTypeList': 'skip',
 ```
-
+<a name="param-lists"/>
 ### Parameter Lists
 
 **Parameter lists** need special behavior. A parameter list is the list of parameters in a method *definition*. You need to be able to modify this to have variable length. Thus, it needs add/subtract mutation buttons. If the parameter list only contains "void", then we add only an "add" button. Otherwise, we add both an add and subtract button to allow you to change the number of parameters. (No parameter list, and therefore no buttons, appears if you define a method like `int mymethod()`, but this is against CS50 style anyway).
@@ -202,6 +234,7 @@ Several skip cases.
       {type: 'buttonContainer', buttons: BOTH_BUTTON}
 ```
 
+<a name="redundant-2"/>
 ### Redundant Nodes in Function Declarations
 
 Some more skips.
@@ -213,6 +246,7 @@ Some more skips.
   'initDeclaratorList': 'skip'
 ```
 
+<a name="declarations"/>
 ### Declarations
 
 **Declarations** also need to have buttons on them, since they can support multiple variables, e.g. `int a = 1, b = 2`, and you should be able to change the number of variables being declared. TODO: this applies to typedefs too and shouldn't.
@@ -228,6 +262,8 @@ Some more skips.
     else
       return 'block'
 ```
+
+<a name="initializers"/>
 ### Initializers
 
 An **initializer** is either an expression or an array initialization (like `{1, 2, 3}`). When it is an array initialization, we need to add mutation buttons to it (we check this by checking wither it starts with `{`). Otherwise, we treat it normally.
@@ -243,6 +279,7 @@ An **initializer** is either an expression or an array initialization (like `{1,
       return 'block'
 ```
 
+<a name="expressions"/>
 ### Expressions
 
 An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 3);`, which I believe assigns `a` to `3` after evaluating `1` and `2`. When it is a comma-delimited list, we allow you to add more expression to it; otherwise, we treat it normally.
@@ -257,6 +294,7 @@ An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 
       return 'block'
 ```
 
+<a name="conditionals"/>
 ### Conditionals and Switches
 
 A **selectionStatement** is an `if () { }` statement or a `switch` statement. They both have the same node type. Also, we want a special behavior where several nested `if`/`else`/`if`/`else` blocks get combined into one comb-shaped block. Thus we need a relatively long callback here.
@@ -304,6 +342,7 @@ If we are a switch statement, then we can just make a block with some mutation b
       return 'block'
 ```
 
+<a name="function-calls"/>
 ### Function Calls
 
 **Function calls** need to be handled specially to be aware of the different function prototypes. The second argument to this callback will be the `modeOptions` object that the embedder passes in, which will contain a list of known functions and their prototypes. We check against this list and format the block accordingly.
@@ -388,6 +427,7 @@ We do similar reasoning as above here to determine whether to put mutation butto
   #'declarationSpecifiers2': (node) -> 'skip' #if node.parent.type is 'declaration' then 'skip' else 'block'  #socket'
 ```
 
+<a name="specifiers"/>
 ### Declaration Specifiers
 
 **declarationSpecifiers** are things like `static` and `const`, and also things like `typedef`, and also types. Each of these should be handled differently. `declarationSpecifier` nodes that represent a `typedef` should be ignored; these are cases like `typedef int customName`, where the node would represent the span `typedef int`, and it doesn't make sense to put a block around that. 
@@ -421,6 +461,7 @@ Otherwise, we are some complex type, like `(*int)(int, char)`. In this case, we 
       'block'
 ```
 
+<a name="sockets"/>
 ### Sockets
 
 Finally, things that should always be in sockets: native type names, identifiers, literals.
