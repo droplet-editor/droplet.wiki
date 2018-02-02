@@ -82,8 +82,8 @@ BOTH_BUTTON_VERT = [
 ]
 ```
 
-The Rules Object
-================
+Introduction to The Rules Object
+================================
 
 Now, we define the Rules object. This is the primary piece of configuration for any Treewalk-based parser (the ANTLR helper is Treewalk-based; see `antlr.coffee` and `treewalk.coffee`). The ANTLR helper creates a parse tree using the ANTLR grammar and then passes it to `treewalk.coffee`. `treewalk.coffee` combines that parse tree with the following Rules object to create block markup for `parser.coffee` to use.
 
@@ -108,6 +108,9 @@ This automatic inference fails, however, for indents, which are supposed to be a
 ### The buttons option
 
 Nodes of type `block` can also optionally take a `buttons` option, which returns an array of configuration objects as discussed above in the buttons section.
+
+Our Rules Object
+================
 
 ```coffeescript
 RULES = {
