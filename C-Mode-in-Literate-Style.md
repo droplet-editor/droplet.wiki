@@ -39,7 +39,7 @@ The options available in the options object are `key` (required), `glyph` (requi
 
 The four configurations follow. They are `ADD_BUTTON` (just a right-arrow glyph button), `BOTH_BUTTON` (both right and left-arrow glyph buttons), `ADD_BUTTON_VERT` and `BOTH_BUTTON_VERT` (similar, but with up/down arrows instead of left/right).
 
-```
+```coffeescript
 ADD_BUTTON = [
   {
     key: 'add-button'
@@ -110,14 +110,14 @@ This automatic inference fails, however, for indents, which are supposed to be a
 
 Nodes of type `block` can also optionally take a `buttons` option, which returns an array of configuration objects as discussed above in the buttons section.
 
-```
+```coffeescript
 RULES = {
   # Indents
 ```
 
 First, two indent cases: `compoundStatement` (that's most blocks, containing multiple semicolon'd statements), and `structDeclarationsBlock` (that's the inside of a `struct` definition, which can contain only declarations and not any other kind of statement).
 
-```
+```coffeescript
   'compoundStatement': {
     'type': 'indent',
     'indentContext': 'blockItemList',
@@ -130,7 +130,7 @@ First, two indent cases: `compoundStatement` (that's most blocks, containing mul
 
 Then, some special code to deal with switch statements. `switchBlockItemList` is the inside of a `case`. The `if` statement here in the callback is actually unnecessary; this can be changed to be a constant mapping.
 
-```
+```coffeescript
   'switchBlockItemList': (node) ->
     if node.parent?.type is 'switchCase' then {
       'type': 'indent',
@@ -144,7 +144,7 @@ Then, some special code to deal with switch statements. `switchBlockItemList` is
 
 Several different paren cases.
 
-```
+```coffeescript
   # Parens
   'expressionStatement': 'parens',
   'primaryExpression': 'parens',
@@ -153,7 +153,7 @@ Several different paren cases.
 
 Several skip cases.
 
-```
+```coffeescript
   #'declarator': 'skip',
   'directDeclarator': 'skip',
   ###(node) ->
@@ -180,7 +180,7 @@ Several skip cases.
 
 **Parameter lists** need special behavior. A parameter list is the list of parameters in a method **definition**. You need to be able to modify this to have variable length. Thus, it needs add/subtract mutation buttons. If the parameter list only contains "void", then we add only an "add" button. Otherwise, we add both an add and subtract button to allow you to change the number of parameters. (No parameter list, and therefore no buttons, appears if you define a method like `int mymethod()`, but this is against CS50 style anyway).
 
-```
+```coffeescript
   'parameterList': (node) ->
     if node.parent?.type is 'parameterList'
       return 'skip'
@@ -192,7 +192,7 @@ Several skip cases.
 
 Some more skips.
 
-```
+```coffeescript
   'argumentExpressionList': 'skip'
   'initializerList': 'skip',
   'initDeclarator': 'skip',
@@ -201,7 +201,7 @@ Some more skips.
 
 **Declarations** also need to have buttons on them, since they can support multiple variables, e.g. `int a = 1, b = 2`, and you should be able to change the number of variables being declared. TODO: this applies to typedefs too and shouldn't.
 
-```
+```coffeescript
   'declaration': (node) ->
     if node.children.length is 3 and node.children[1].children.length is 3
       return {type: 'block', buttons: BOTH_BUTTON}
@@ -213,7 +213,7 @@ Some more skips.
       return 'block'
 ```
 
-```
+```coffeescript
   'initializer': (node) ->
     if node.children[0].data?.text is '{'
       if node.children[1].children.length > 2
@@ -357,6 +357,7 @@ Some more skips.
 Color Rules
 ===========
 
+```coffeescript
 COLOR_DEFAULTS = {
 }
 
@@ -405,10 +406,12 @@ COLOR_RULES = {
   'compoundStatement': 'control', # List of commands inside braces
   'declarationSpecifier': 'control', # e.g. `int` when in `int a = b;`
 }
+```
 
 Shape Rules
 ===========
 
+```coffeescript
 SHAPE_RULES = {
   'blockItem': helper.BLOCK_ONLY, # Any statement, like `return 0;`
   'expression': helper.VALUE_ONLY, # Any expression, like `a + b`
@@ -436,7 +439,10 @@ SHAPE_RULES = {
   'initializer': helper.VALUE_ONLY, # e.g. `{a, b, c}` when in `int x[ = {a, b, c};`
   'castExpression': helper.VALUE_ONLY # e.g. `(b)a`
 }
-
+```
+Dropdowns
+=========
+```coffeescript
 NATIVE_TYPES =[
   'int'
   'char'
