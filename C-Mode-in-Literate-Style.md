@@ -22,6 +22,7 @@ Contents
    - [Sockets](#sockets)
 
 <a name="intro"/>
+
 Introduction
 ============
 
@@ -107,6 +108,7 @@ BOTH_BUTTON_VERT = [
 ```
 
 <a name="intro-rules"/>
+
 Introduction to The Rules Object
 ================================
 
@@ -137,6 +139,7 @@ This automatic inference fails, however, for indents, which are supposed to be a
 Nodes of type `block` can also optionally take a `buttons` option, which returns an array of configuration objects as discussed above in the buttons section.
 
 <a name="our-rules"/>
+
 Our Rules Object
 ================
 
