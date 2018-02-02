@@ -212,7 +212,7 @@ Some more skips.
       return 'block'
 ```
 
-An *initializer* is either an expression or an array initialization (like `{1, 2, 3}`). When it is an array initialization, we need to add mutation buttons to it (we check this by checking wither it starts with `{`). Otherwise, we treat it normally.
+An **initializer** is either an expression or an array initialization (like `{1, 2, 3}`). When it is an array initialization, we need to add mutation buttons to it (we check this by checking wither it starts with `{`). Otherwise, we treat it normally.
 
 ```coffeescript
   'initializer': (node) ->
@@ -225,7 +225,7 @@ An *initializer* is either an expression or an array initialization (like `{1, 2
       return 'block'
 ```
 
-An *expression* can sometimes be a comma-delimited list, like `int a = (1, 2, 3);`, which I believe assigns `a` to `3` after evaluating `1` and `2`. When it is a comma-delimited list, we allow you to add more expression to it; otherwise, we treat it normally.
+An **expression** can sometimes be a comma-delimited list, like `int a = (1, 2, 3);`, which I believe assigns `a` to `3` after evaluating `1` and `2`. When it is a comma-delimited list, we allow you to add more expression to it; otherwise, we treat it normally.
 
 ```coffeescript
   'expression': (node) ->
@@ -282,7 +282,7 @@ If we are a switch statement, then we can just make a block with some mutation b
       return 'block'
 ```
 
-*Function calls* need to be handled specially to be aware of the different function prototypes. The second argument to this callback will be the `modeOptions` object that the embedder passes in, which will contain a list of known functions and their prototypes. We check against this list and format the block accordingly.
+**Function calls** need to be handled specially to be aware of the different function prototypes. The second argument to this callback will be the `modeOptions` object that the embedder passes in, which will contain a list of known functions and their prototypes. We check against this list and format the block accordingly.
 
 Unfortunately, function calls and increment/decrement all have the same node name, `postfixExpression`. Thus, we need to figure out whether we are a function call; we do this by determining whether the first token after our first child is an open-paren and our last child is a close-paren.
 
@@ -336,7 +336,7 @@ Otherwise, we do not want to put mutation buttons on this block, so we can just 
       return 'block'
 ```
 
-The following *specialMethodCall* node is a hack we had to put into the `C.g4` grammar to handle a weird parse case. The parse case is things of type `a (b);`. This can be legally parsed as a **declaration**, with `a` being the type and `b` being the variable name. However, the parentheses are unnecessary, so usually this actually means a method call. As such, we introduce a new kind of parse node `specialMethodCall` which has higher priority than a declaration and captures this case.
+The following **specialMethodCall** node is a hack we had to put into the `C.g4` grammar to handle a weird parse case. The parse case is things of type `a (b);`. This can be legally parsed as a *declaration*, with `a` being the type and `b` being the variable name. However, the parentheses are unnecessary, so usually this actually means a method call. As such, we introduce a new kind of parse node `specialMethodCall` which has higher priority than a declaration and captures this case.
 
 We do similar reasoning as above here to determine whether to put mutation buttons on.
 
@@ -364,7 +364,7 @@ We do similar reasoning as above here to determine whether to put mutation butto
   #'declarationSpecifiers2': (node) -> 'skip' #if node.parent.type is 'declaration' then 'skip' else 'block'  #socket'
 ```
 
-*declarationSpecifiers* are things like `static` and `const`, and also things like `typedef`, and also types. Each of these should be handled differently. `declarationSpecifier` nodes that represent a `typedef` should be ignored; these are cases like `typedef int customName`, where the node would represent the span `typedef int`, and it doesn't make sense to put a block around that. 
+**declarationSpecifiers** are things like `static` and `const`, and also things like `typedef`, and also types. Each of these should be handled differently. `declarationSpecifier` nodes that represent a `typedef` should be ignored; these are cases like `typedef int customName`, where the node would represent the span `typedef int`, and it doesn't make sense to put a block around that. 
 
 In "simple" cases, like `long long` or even `static long long`, we would like to turn the entire `declarationSpecifiers` span into a single socket, since `static long long` is kind of like a single type. Thus, if every child is either not a typename or is at typename that is a single token, then we turn into a single socket.
 
